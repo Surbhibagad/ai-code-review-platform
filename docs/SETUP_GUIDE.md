@@ -1,6 +1,6 @@
 # Local Setup Guide (Windows PowerShell)
 
-> **Current Stage:** Phase 0 (Project Initialization)
+> **Current Stage:** Phase 1 (FastAPI Backend Ready)
 
 ## 1. Environment Requirements
 
@@ -13,35 +13,42 @@
 
 ---
 
-## 2. Phase 0 Verification Commands
-
-Navigate to the project root:
+## 2. Activate Virtual Environment & Configure `.env`
 
 ```powershell
 cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform
-```
-
-Activate the Python virtual environment:
-
-```powershell
 .\backend\.venv\Scripts\Activate.ps1
 ```
 
 > **Note:** If PowerShell blocks script execution with `ExecutionPolicy`, run for the current session only:
 > `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process`
 
-Verify Python and Git inside the virtual environment:
-
-```powershell
-python --version
-pip --version
-git status
-```
-
-Create your local `.env` file from the template (when starting Phase 1+):
+Create your local `.env` file if you have not already:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
 Never commit `.env` to Git.
+
+---
+
+## 3. Run Backend Tests (Phase 1)
+
+```powershell
+cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform\backend
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+```
+
+---
+
+## 4. Run the FastAPI Development Server
+
+```powershell
+cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform\backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Once running, open:
+- Health Check: `http://127.0.0.1:8000/health`
+- Interactive OpenAPI Docs: `http://127.0.0.1:8000/docs`

@@ -1,0 +1,59 @@
+"""Application configuration loaded from environment variables and `.env`."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Central typed settings for the FastAPI backend."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "AI-Assisted Code Review & Debugging Platform"
+    app_version: str = "0.1.0"
+    app_env: Literal["development", "testing", "production"] = "development"
+    debug: bool = True
+    api_v1_prefix: str = "/api/v1"
+    log_level: str = "INFO"
+
+    # Input limits (bytes)
+    max_code_size_bytes: int = Field(default=102_400, ge=1024, le=5_242_880)
+    max_upload_size_bytes: int = Field(default=262_144, ge=1024, le=10_485_760)
+
+    # CORS origins (comma-separated string in .env)
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Optional AI & Sandbox configuration flags (used in later phases)
+    ai_enabled: bool = False
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen2.5-coder:3b"
+    sandbox_enabled: bool = False
+
+    @field_validator("log_level")
+    @classmethod
+    def validate_log_level(cls, value: str) -> str:
+        """Normalize and validate standard Python logging level names."""
+        normalized = value.strip().upper()
+        allowed = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+        if normalized not in allowed:
+            raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}")
+        return normalized
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse comma-separated CORS origins into a clean list."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

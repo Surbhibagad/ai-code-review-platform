@@ -18,3 +18,22 @@ This document tracks the core Computer Science & Software Engineering concepts, 
 3. **Reliability:** *How does your system behave if the local LLM service (Ollama) crashes or times out? How do you avoid cascading failures?*
 4. **SOLID Principles:** *Suppose tomorrow your manager asks you to add Java static analysis support. Which layers change, and how did your folder/module boundaries minimize risk to existing Python analysis code?*
 5. **DevOps & Reproducibility:** *Why do we commit `.env.example` and `requirements.txt` to Git, while ignoring `.env` and `.venv/`?*
+
+---
+
+## Phase 1: FastAPI Backend, Validation & Defensive API Design
+
+### Concepts Covered
+1. **Application Factory Pattern (`create_app`):** Creating the FastAPI app inside a factory function allows tests to inject isolated `Settings` instead of mutating global state.
+2. **Thin Controllers + Service Layer:** Route handlers (`api/v1/code.py`) only handle HTTP/UploadFile extraction and delegate business validation to `SubmissionService`.
+3. **Dependency Injection (`Depends`):** `get_settings` (cached with `@lru_cache`) and `get_submission_service` decouple object creation from routes and make mocking clean in Pytest.
+4. **Bounded Memory Reads & DoS Protection:** Checking `Content-Length` in middleware *and* calling `await file.read(limit + 1)` prevents a malicious client from exhausting RAM with a huge file upload.
+5. **Path Traversal Defense:** Normalizing both `\` and `/` separators and extracting only the basename (`PurePosixPath(...).name`) plus regex whitelisting prevents `../../etc/passwd` style attacks.
+6. **Centralized Exception Handling:** Mapping domain exceptions (`AppError` subclasses) and unhandled errors to a single `ErrorResponse` schema avoids exposing stack traces or secrets in 500 responses.
+
+### Sample Interview Questions (Phase 1)
+1. **Security / Backend:** *Why isn't checking the `Content-Length` HTTP header alone enough to protect your server from oversized uploads?* (Hint: chunked transfer encoding or spoofed headers—that's why `file.read(limit + 1)` is also enforced.)
+2. **Security:** *How would you safely handle an uploaded file named `..\..\Windows\System32\evil.py` on a Windows or Linux server?*
+3. **API Design:** *Why return HTTP `413` vs `422` vs `400`, and why standardize all errors into one JSON envelope (`error_code`, `message`, `details`, `timestamp`)?*
+4. **Architecture / Testing:** *Why use an app factory (`create_app(settings)`) and FastAPI `dependency_overrides` instead of testing against a single global `app` with `.env`?*
+5. **Complexity:** *What is the time and space complexity of `decode_utf8_within_limit` and `compute_sha256` with respect to input byte length $N$?* (Both are $O(N)$ time; `decode_utf8_within_limit` is $O(N)$ space bounded by `MAX_UPLOAD_SIZE_BYTES`, while SHA-256 produces a fixed 64-hex-character digest in $O(1)$ output space.)

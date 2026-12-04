@@ -1,2 +1,11 @@
-# Backend Python Dependencies
-# Dependencies will be added incrementally per phase starting in Phase 1.
+# Phase 1: Core FastAPI Backend & Testing
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+pydantic==2.11.3
+pydantic-settings==2.8.1
+python-multipart==0.0.20
+
+# Testing & Coverage
+pytest==8.3.5
+pytest-cov==6.1.1
+httpx==0.28.1

@@ -1,13 +1,63 @@
-# API Documentation (Planned for Phases 1–5)
+# API Documentation
 
-> **Status:** Endpoint contract plan. FastAPI routes and live OpenAPI (`/docs`) will be implemented incrementally starting in **Phase 1**.
+> **Current Stage:** Phase 1 Implemented (`GET /health`, `POST /api/v1/code/submit`, `POST /api/v1/code/upload`, `/docs`, `/openapi.json`). Remaining endpoints are planned for Phases 2–5.
 
-## Planned Endpoints
+---
+
+## Implemented Endpoints (Phase 1)
+
+### 1. `GET /health`
+Returns service health and current subsystem configuration state.
+
+**Response (`200 OK`):**
+```json
+{
+  "status": "healthy",
+  "app_name": "AI-Assisted Code Review & Debugging Platform",
+  "version": "0.1.0",
+  "environment": "development",
+  "timestamp": "2026-12-04T05:30:00Z",
+  "checks": {
+    "api": "ok",
+    "ai_mode": "disabled",
+    "sandbox_mode": "disabled"
+  }
+}
+```
+
+### 2. `POST /api/v1/code/submit`
+Validates source code submitted as JSON (`CodeSubmitRequest`), enforces language & byte-size rules, sanitizes optional filenames against path traversal, and returns metadata (`CodeSubmissionResponse`).
+
+**Request (`application/json`):**
+```json
+{
+  "source_code": "def add(a: int, b: int) -> int:\n    return a + b\n",
+  "language": "python",
+  "filename": "math_utils.py",
+  "project_name": "portfolio-demo"
+}
+```
+
+**Status Codes:**
+- `200 OK` — Validated submission metadata returned (`persisted: false` until Phase 3).
+- `400 Bad Request` — `UNSUPPORTED_LANGUAGE` (e.g., `java`/`cpp` before Phase 2+ support) or `INVALID_FILE_UPLOAD` (wrong extension or unsafe filename).
+- `413 Content Too Large` — `PAYLOAD_TOO_LARGE` (exceeds `MAX_CODE_SIZE_BYTES`).
+- `422 Unprocessable Entity` — `VALIDATION_ERROR` (blank code or unknown enum).
+
+### 3. `POST /api/v1/code/upload`
+Validates a UTF-8 source file uploaded via `multipart/form-data` using a bounded memory read (`MAX_UPLOAD_SIZE_BYTES + 1`) and path traversal sanitization.
+
+**Form Fields:**
+- `file` (required): Source file (`.py` for Python).
+- `language` (optional, default `python`): Target language.
+- `project_name` (optional): Project label.
+
+---
+
+## Planned Endpoints (Phases 2–5)
 
 | Method | Path | Purpose | Target Phase |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Service health & dependency status | Phase 1 |
-| `POST` | `/api/v1/code/submit` | Validate & accept source code or file upload | Phase 1 |
 | `POST` | `/api/v1/code/analyze` | Run deterministic static & complexity analysis | Phase 2 |
 | `POST` | `/api/v1/code/review` | Run combined static + optional AI review & persist | Phase 3 & 4 |
 | `POST` | `/api/v1/debug/explain` | Analyze error message, stack trace & source code | Phase 5 |

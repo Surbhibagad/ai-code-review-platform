@@ -1,6 +1,6 @@
 """Custom application exceptions and centralized FastAPI error handlers."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -78,7 +78,7 @@ def _error_payload(
         "error_code": error_code,
         "message": message,
         "details": details or [],
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
 

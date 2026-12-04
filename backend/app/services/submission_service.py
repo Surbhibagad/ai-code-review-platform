@@ -1,6 +1,6 @@
 """Business logic for validating and normalizing submitted source code."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from uuid import uuid4
 
@@ -136,7 +136,7 @@ class SubmissionService:
             code_hash=compute_sha256(source_code),
             status="validated",
             persisted=False,
-            accepted_at=datetime.now(timezone.utc),
+            accepted_at=datetime.now(UTC),
             message=(
                 "Submission validated. Static analysis and database persistence "
                 "will be attached in Phases 2 and 3."

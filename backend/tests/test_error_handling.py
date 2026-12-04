@@ -1,6 +1,5 @@
 """Tests for middleware guards, CORS, and centralized exception handling."""
 
-from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings

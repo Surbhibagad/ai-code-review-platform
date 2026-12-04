@@ -37,3 +37,20 @@ This document tracks the core Computer Science & Software Engineering concepts, 
 3. **API Design:** *Why return HTTP `413` vs `422` vs `400`, and why standardize all errors into one JSON envelope (`error_code`, `message`, `details`, `timestamp`)?*
 4. **Architecture / Testing:** *Why use an app factory (`create_app(settings)`) and FastAPI `dependency_overrides` instead of testing against a single global `app` with `.env`?*
 5. **Complexity:** *What is the time and space complexity of `decode_utf8_within_limit` and `compute_sha256` with respect to input byte length $N$?* (Both are $O(N)$ time; `decode_utf8_within_limit` is $O(N)$ space bounded by `MAX_UPLOAD_SIZE_BYTES`, while SHA-256 produces a fixed 64-hex-character digest in $O(1)$ output space.)
+
+
+---
+
+## Phase 2: Static Code Analysis, AST & Complexity Heuristics
+
+### Concepts Covered
+1. **Abstract Syntax Trees (AST) & Visitor Pattern:** Python's `ast.parse()` builds a tree of statement/expression nodes in $O(N)$ time (`N` = token/character count). `ast.NodeVisitor` traverses the tree recursively ($O(V)$ where $V$ is AST nodes) to inspect imports, mutable defaults, unreachable statements, dangerous calls (`eval`, `exec`, `pickle.loads`, `subprocess(..., shell=True)`), and structural function duplication via normalized subtree hashing.
+2. **Cyclomatic Complexity (McCabe):** Measures linearly independent control-flow paths ($M = E - N + 2P$, practically `1 + decision_points`). High cyclomatic complexity indicates functions that are hard to unit-test and maintain.
+3. **Rice's Theorem & Heuristic Big-O Limitations:** Determining exact time complexity or proving all logical bugs for arbitrary Turing-complete code is undecidable in general. Therefore, AST loop-depth and recursion-shape rules are explicitly marked `is_heuristic: true` with written `assumptions` and `limitations`.
+4. **Subprocess Isolation & Graceful Fallback for External CLIs:** `RuffAnalyzer` streams code via `stdin` (avoiding temp-file clutter), enforces timeouts, and `SemgrepAnalyzer` degrades cleanly to `available: false` when Semgrep is absent or blocked on Windows.
+
+### Sample Interview Questions (Phase 2)
+1. **Algorithms / Compilers:** *How does your `PythonASTAnalyzer` detect duplicate functions without running string-equality checks that fail on whitespace or comment differences?* (Hint: normalizing AST statements via `ast.dump(..., include_attributes=False)` and hashing the structural representation into a hash map `dict[str, list[(name, line)]]`, achieving $O(V)$ per function.)
+2. **Theory & Limitations:** *Why can't your static analyzer guarantee 100% accurate Big-O time complexity or catch every logical bug?*
+3. **Software Engineering:** *Why do `RuffAnalyzer` and `PythonASTAnalyzer` implement a shared `BaseCodeAnalyzer` abstract class?*
+4. **Performance & Security:** *Why does `RuffAnalyzer` pass source code over `stdin` (`--stdin-filename`) with a `timeout=10` instead of writing directly to an arbitrary filename on disk?*

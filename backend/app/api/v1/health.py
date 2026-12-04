@@ -1,6 +1,6 @@
 """Health check endpoint."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 
@@ -22,7 +22,7 @@ async def health_check(settings: Settings = Depends(get_settings)) -> HealthResp
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         checks=HealthChecks(
             api="ok",
             ai_mode="configured_unverified" if settings.ai_enabled else "disabled",

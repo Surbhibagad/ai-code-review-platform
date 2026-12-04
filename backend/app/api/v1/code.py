@@ -2,11 +2,13 @@
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 
-from app.api.dependencies import get_submission_service
+from app.api.dependencies import get_analysis_service, get_submission_service
 from app.core.config import Settings, get_settings
 from app.core.exceptions import PayloadTooLargeError
+from app.schemas.analysis import CodeAnalysisResponse, CodeAnalyzeRequest
 from app.schemas.common import ErrorResponse, SupportedLanguage
 from app.schemas.submission import CodeSubmissionResponse, CodeSubmitRequest
+from app.services.analysis_service import AnalysisService
 from app.services.submission_service import SubmissionService
 
 router = APIRouter(prefix="/code", tags=["Code Submission"])
@@ -66,3 +68,22 @@ async def upload_code_file(
         language=language,
         project_name=project_name,
     )
+
+
+@router.post(
+    "/analyze",
+    response_model=CodeAnalysisResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Run deterministic static and complexity analysis on source code",
+    responses={
+        400: {"model": ErrorResponse, "description": "Unsupported language or invalid filename"},
+        413: {"model": ErrorResponse, "description": "Source code exceeds size limit"},
+        422: {"model": ErrorResponse, "description": "Schema validation error"},
+    },
+)
+async def analyze_code(
+    payload: CodeAnalyzeRequest,
+    service: AnalysisService = Depends(get_analysis_service),
+) -> CodeAnalysisResponse:
+    """Run AST, complexity, Ruff, and Semgrep (when available) analysis."""
+    return service.analyze_code(payload)

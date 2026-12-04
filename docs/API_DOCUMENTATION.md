@@ -1,6 +1,6 @@
 # API Documentation
 
-> **Current Stage:** Phase 1 Implemented (`GET /health`, `POST /api/v1/code/submit`, `POST /api/v1/code/upload`, `/docs`, `/openapi.json`). Remaining endpoints are planned for Phases 2–5.
+> **Current Stage:** Phase 2 Implemented (`GET /health`, `POST /api/v1/code/submit`, `POST /api/v1/code/upload`, `POST /api/v1/code/analyze`, `/docs`, `/openapi.json`). Remaining endpoints are planned for Phases 3–5.
 
 ---
 
@@ -52,13 +52,28 @@ Validates a UTF-8 source file uploaded via `multipart/form-data` using a bounded
 - `language` (optional, default `python`): Target language.
 - `project_name` (optional): Project label.
 
+### 4. `POST /api/v1/code/analyze`
+Runs deterministic static analysis (Python `ast`, Ruff via stdin, Semgrep when available on host) and Radon + AST complexity heuristics.
+
+**Request (`application/json`):**
+```json
+{
+  "source_code": "def f(items=[]):\n    return items\n",
+  "language": "python",
+  "filename": "example.py",
+  "include_ruff": true,
+  "include_semgrep": true
+}
+```
+
+**Response (`200 OK`):** Includes `syntax_valid`, `total_findings`, `severity_counts`, sorted `findings` (each marked `is_deterministic: true`), `complexity` (Radon cyclomatic complexity, maintainability index, loop depth, direct recursion count, and labeled heuristic Big-O estimates with assumptions), per-tool `tools` execution status, and explicit `limitations`.
+
 ---
 
-## Planned Endpoints (Phases 2–5)
+## Planned Endpoints (Phases 3–5)
 
 | Method | Path | Purpose | Target Phase |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/code/analyze` | Run deterministic static & complexity analysis | Phase 2 |
 | `POST` | `/api/v1/code/review` | Run combined static + optional AI review & persist | Phase 3 & 4 |
 | `POST` | `/api/v1/debug/explain` | Analyze error message, stack trace & source code | Phase 5 |
 | `POST` | `/api/v1/tests/generate` | Generate Pytest unit test suggestions | Phase 5 |

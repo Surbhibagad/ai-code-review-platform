@@ -5,6 +5,11 @@ pydantic==2.11.3
 pydantic-settings==2.8.1
 python-multipart==0.0.20
 
+# Phase 2: Static & Complexity Analysis
+# Note: Semgrep CLI integration is optional at runtime (used when installed, e.g. in Linux/Docker).
+ruff==0.17.6
+radon==6.0.1
+
 # Testing & Coverage
 pytest==8.3.5
 pytest-cov==6.1.1

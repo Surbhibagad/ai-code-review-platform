@@ -1,13 +1,13 @@
 """Shared Pydantic schemas and enumerations across API endpoints."""
 
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
-class SupportedLanguage(str, Enum):
+class SupportedLanguage(StrEnum):
     """Programming languages recognized by the platform."""
 
     PYTHON = "python"
@@ -30,4 +30,4 @@ class ErrorResponse(BaseModel):
     error_code: str
     message: str
     details: list[dict[str, Any]] = Field(default_factory=list)
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))

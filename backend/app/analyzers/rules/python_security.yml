@@ -1,0 +1,34 @@
+rules:
+  - id: python-eval-exec
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+    message: Avoid dynamic code execution with eval() or exec() on untrusted inputs.
+    languages: [python]
+    severity: ERROR
+
+  - id: python-subprocess-shell-true
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+    message: Using subprocess with shell=True exposes command-injection risks.
+    languages: [python]
+    severity: ERROR
+
+  - id: python-insecure-yaml-load
+    pattern: yaml.load($DATA)
+    message: yaml.load() without SafeLoader can execute arbitrary objects; use yaml.safe_load().
+    languages: [python]
+    severity: WARNING
+
+  - id: python-weak-hash
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+    message: MD5 and SHA-1 are cryptographically weak for security-sensitive hashing.
+    languages: [python]
+    severity: WARNING
+
+  - id: python-sql-fstring
+    pattern: $CURSOR.execute(f"...")
+    message: Formatting SQL queries with f-strings risks SQL injection; use parameterized queries.
+    languages: [python]
+    severity: ERROR

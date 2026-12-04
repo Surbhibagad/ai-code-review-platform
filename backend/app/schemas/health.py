@@ -10,6 +10,7 @@ class HealthChecks(BaseModel):
     """Status of individual subsystems reported by `/health`."""
 
     api: Literal["ok"]
+    database: Literal["ok", "unavailable"]
     ai_mode: Literal["disabled", "configured_unverified"]
     sandbox_mode: Literal["disabled", "configured_unverified"]
 

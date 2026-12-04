@@ -1,8 +1,11 @@
-"""Business logic for validating and normalizing submitted source code."""
+"""Business logic for validating, normalizing, and persisting submitted source code."""
 
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.exceptions import (
@@ -10,6 +13,9 @@ from app.core.exceptions import (
     PayloadTooLargeError,
     UnsupportedLanguageError,
 )
+from app.models.project import Project
+from app.models.submission import CodeSubmission
+from app.models.user import User
 from app.schemas.common import (
     ACTIVE_LANGUAGES,
     LANGUAGE_EXTENSIONS,
@@ -25,13 +31,19 @@ from app.utils.validators import (
 
 
 class SubmissionService:
-    """Handles code submission validation, sanitization, and metadata extraction."""
+    """Handles code submission validation, sanitization, and optional persistence."""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    def submit_code(self, payload: CodeSubmitRequest) -> CodeSubmissionResponse:
-        """Validate a JSON code submission and build structured submission metadata."""
+    def submit_code(
+        self,
+        payload: CodeSubmitRequest,
+        *,
+        db: Session | None = None,
+        user: User | None = None,
+    ) -> CodeSubmissionResponse:
+        """Validate a JSON code submission and persist it when a DB session is provided."""
         self._ensure_active_language(payload.language)
 
         encoded = payload.source_code.encode("utf-8")
@@ -50,12 +62,14 @@ class SubmissionService:
         else:
             safe_filename = self._default_filename(payload.language)
 
-        return self._build_response(
+        return self._persist_or_build(
             source_code=payload.source_code,
             byte_size=len(encoded),
             language=payload.language,
             filename=safe_filename,
             project_name=payload.project_name,
+            db=db,
+            user=user,
         )
 
     def submit_uploaded_file(
@@ -65,6 +79,8 @@ class SubmissionService:
         original_filename: str | None,
         language: SupportedLanguage,
         project_name: str | None = None,
+        db: Session | None = None,
+        user: User | None = None,
     ) -> CodeSubmissionResponse:
         """Validate an uploaded source file safely without touching host filesystem."""
         self._ensure_active_language(language)
@@ -87,12 +103,89 @@ class SubmissionService:
             )
 
         cleaned_project = project_name.strip() if project_name else None
-        return self._build_response(
+        return self._persist_or_build(
             source_code=source_code,
             byte_size=len(raw_bytes),
             language=language,
             filename=safe_filename,
             project_name=cleaned_project or None,
+            db=db,
+            user=user,
+        )
+
+    def _persist_or_build(
+        self,
+        *,
+        source_code: str,
+        byte_size: int,
+        language: SupportedLanguage,
+        filename: str,
+        project_name: str | None,
+        db: Session | None,
+        user: User | None,
+    ) -> CodeSubmissionResponse:
+        line_count = count_lines(source_code)
+        code_hash = compute_sha256(source_code)
+
+        if db is not None and user is not None:
+            try:
+                project_id: UUID | None = None
+                if project_name:
+                    project = db.scalar(
+                        select(Project).where(
+                            Project.user_id == user.id,
+                            Project.name == project_name,
+                        )
+                    )
+                    if project is None:
+                        project = Project(user_id=user.id, name=project_name)
+                        db.add(project)
+                        db.flush()
+                    project_id = project.id
+
+                submission = CodeSubmission(
+                    user_id=user.id,
+                    project_id=project_id,
+                    language=language.value,
+                    filename=filename,
+                    source_code=source_code,
+                    code_hash=code_hash,
+                    line_count=line_count,
+                    byte_size=byte_size,
+                )
+                db.add(submission)
+                db.commit()
+                db.refresh(submission)
+            except Exception:
+                db.rollback()
+                raise
+
+            return CodeSubmissionResponse(
+                submission_id=submission.id,
+                language=language,
+                filename=filename,
+                project_name=project_name,
+                line_count=line_count,
+                byte_size=byte_size,
+                code_hash=code_hash,
+                status="validated",
+                persisted=True,
+                accepted_at=submission.created_at,
+                message="Submission validated and saved to database.",
+            )
+
+        return CodeSubmissionResponse(
+            submission_id=uuid4(),
+            language=language,
+            filename=filename,
+            project_name=project_name,
+            line_count=line_count,
+            byte_size=byte_size,
+            code_hash=code_hash,
+            status="validated",
+            persisted=False,
+            accepted_at=datetime.now(UTC),
+            message="Submission validated (ephemeral mode).",
         )
 
     @staticmethod
@@ -116,29 +209,3 @@ class SubmissionService:
     def _default_filename(language: SupportedLanguage) -> str:
         default_ext = LANGUAGE_EXTENSIONS[language][0]
         return f"snippet{default_ext}"
-
-    @staticmethod
-    def _build_response(
-        *,
-        source_code: str,
-        byte_size: int,
-        language: SupportedLanguage,
-        filename: str,
-        project_name: str | None,
-    ) -> CodeSubmissionResponse:
-        return CodeSubmissionResponse(
-            submission_id=uuid4(),
-            language=language,
-            filename=filename,
-            project_name=project_name,
-            line_count=count_lines(source_code),
-            byte_size=byte_size,
-            code_hash=compute_sha256(source_code),
-            status="validated",
-            persisted=False,
-            accepted_at=datetime.now(UTC),
-            message=(
-                "Submission validated. Static analysis and database persistence "
-                "will be attached in Phases 2 and 3."
-            ),
-        )

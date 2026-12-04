@@ -54,3 +54,22 @@ This document tracks the core Computer Science & Software Engineering concepts, 
 2. **Theory & Limitations:** *Why can't your static analyzer guarantee 100% accurate Big-O time complexity or catch every logical bug?*
 3. **Software Engineering:** *Why do `RuffAnalyzer` and `PythonASTAnalyzer` implement a shared `BaseCodeAnalyzer` abstract class?*
 4. **Performance & Security:** *Why does `RuffAnalyzer` pass source code over `stdin` (`--stdin-filename`) with a `timeout=10` instead of writing directly to an arbitrary filename on disk?*
+
+
+---
+
+## Phase 3: Database Design, Indexing, Transactions & Authentication
+
+### Concepts Covered
+1. **Normalization & Foreign Keys:** Splitting `code_submissions`, `code_reviews`, and `review_findings` avoids duplicating source code per finding and enables `ON DELETE CASCADE` cleanup.
+2. **Database Indexing Trade-offs:** B-tree indexes on `users.email`, `code_reviews.created_at`, `(user_id, created_at)`, and `(review_id, severity)` accelerate `GET /reviews` pagination and `GET /dashboard/metrics` aggregations at a small write-amplification cost.
+3. **ACID Transactions:** `ReviewService.create_and_persist_review` writes `Project`, `CodeSubmission`, `CodeReview`, and all `ReviewFinding` rows inside one transaction (`db.commit()` / `db.rollback()`), preventing half-saved reviews if an insert fails.
+4. **Denormalized Summary Counts (`critical_count`..`info_count`):** Storing pre-computed severity counters on `code_reviews` lets `GET /reviews` and `GET /dashboard/metrics` filter and aggregate in $O(1)$ per review row without scanning millions of `review_findings` rows on every dashboard load.
+5. **Authentication & Ownership Enforcement (IDOR Prevention):** Passwords are hashed with per-user random salts via `bcrypt`; `GET /reviews/{id}` and `DELETE /reviews/{id}` verify `review.submission.user_id == current_user.id` (`403 Forbidden` otherwise) to prevent Insecure Direct Object Reference (IDOR) vulnerabilities.
+
+### Sample Interview Questions (Phase 3)
+1. **Database Design:** *Why store `critical_count`..`info_count` on `code_reviews` when you already have individual rows in `review_findings`? What is the trade-off?*
+2. **Transactions:** *What happens in your backend if inserting the 5th `ReviewFinding` raises a database constraint error after `CodeSubmission` was flushed?*
+3. **Security (Auth & IDOR):** *Suppose user B guesses the UUID of user A's code review and sends `DELETE /api/v1/reviews/{review_id}`. How does your API prevent unauthorized deletion?*
+4. **Migrations:** *Why use Alembic migrations (`upgrade`/`downgrade`) instead of running `Base.metadata.create_all()` in production?*
+5. **SQL Performance:** *How does offset pagination (`OFFSET ... LIMIT ...`) behave when a table grows to millions of rows, and how would you upgrade it to keyset (cursor) pagination?*

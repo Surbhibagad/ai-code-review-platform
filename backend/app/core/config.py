@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     # CORS origins (comma-separated string in .env)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Database (PostgreSQL in production/Docker; SQLite supported for isolated tests)
+    database_url: str = (
+        "postgresql+psycopg://postgres:change_me_local_only@localhost:5432/code_review_platform"
+    )
+    db_echo: bool = False
+
+    # Authentication (optional in local single-user mode unless AUTH_REQUIRED=true)
+    auth_required: bool = False
+    jwt_secret_key: str = "local-dev-secret-change-in-production-32chars"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 1440
+
     # Optional AI & Sandbox configuration flags (used in later phases)
     ai_enabled: bool = False
     ollama_base_url: str = "http://localhost:11434"

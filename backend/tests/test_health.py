@@ -11,6 +11,7 @@ def test_health_endpoint_returns_healthy_status(client: TestClient) -> None:
     assert body["status"] == "healthy"
     assert body["environment"] == "testing"
     assert body["checks"]["api"] == "ok"
+    assert body["checks"]["database"] == "ok"
     assert body["checks"]["ai_mode"] == "disabled"
     assert body["checks"]["sandbox_mode"] == "disabled"
     assert "timestamp" in body
@@ -24,3 +25,7 @@ def test_openapi_schema_is_served(client: TestClient) -> None:
     assert "/health" in schema["paths"]
     assert "/api/v1/code/submit" in schema["paths"]
     assert "/api/v1/code/upload" in schema["paths"]
+    assert "/api/v1/code/analyze" in schema["paths"]
+    assert "/api/v1/code/review" in schema["paths"]
+    assert "/api/v1/reviews" in schema["paths"]
+    assert "/api/v1/dashboard/metrics" in schema["paths"]

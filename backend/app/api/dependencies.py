@@ -1,10 +1,19 @@
-"""FastAPI dependency providers for services and configuration."""
+"""FastAPI dependency providers for services, database sessions, and auth."""
 
 from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import AuthenticationError
+from app.database.session import get_db
+from app.models.user import User
 from app.services.analysis_service import AnalysisService
+from app.services.auth_service import AuthService
+from app.services.review_service import ReviewService
 from app.services.submission_service import SubmissionService
+
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_submission_service(
@@ -19,3 +28,34 @@ def get_analysis_service(
 ) -> AnalysisService:
     """Provide an AnalysisService instance bound to active application settings."""
     return AnalysisService(settings=settings)
+
+
+def get_auth_service(
+    settings: Settings = Depends(get_settings),
+) -> AuthService:
+    """Provide an AuthService instance bound to active application settings."""
+    return AuthService(settings=settings)
+
+
+def get_review_service(
+    settings: Settings = Depends(get_settings),
+    analysis_service: AnalysisService = Depends(get_analysis_service),
+) -> ReviewService:
+    """Provide a ReviewService instance bound to active settings and analyzers."""
+    return ReviewService(settings=settings, analysis_service=analysis_service)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> User:
+    """Resolve authenticated user via JWT Bearer token or local workspace fallback."""
+    if credentials is not None:
+        return auth_service.resolve_user_from_token(db, credentials.credentials)
+
+    if settings.auth_required:
+        raise AuthenticationError("Bearer authentication token is required.")
+
+    return auth_service.get_or_create_local_workspace_user(db)

@@ -22,7 +22,7 @@ def test_submit_valid_python_code_returns_metadata(client: TestClient) -> None:
     assert body["byte_size"] == len(payload["source_code"].encode("utf-8"))
     assert len(body["code_hash"]) == 64
     assert body["status"] == "validated"
-    assert body["persisted"] is False
+    assert body["persisted"] is True
 
 
 def test_submit_without_filename_uses_default_snippet_name(client: TestClient) -> None:

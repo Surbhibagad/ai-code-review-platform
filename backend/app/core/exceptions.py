@@ -69,6 +69,50 @@ class InvalidFileUploadError(AppError):
         )
 
 
+class AuthenticationError(AppError):
+    """Raised when credentials or JWT bearer tokens fail verification."""
+
+    def __init__(self, message: str = "Authentication required.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            error_code="AUTHENTICATION_FAILED",
+        )
+
+
+class ForbiddenError(AppError):
+    """Raised when an authenticated user attempts to access another user's record."""
+
+    def __init__(self, message: str = "You do not have permission to access this resource.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_403_FORBIDDEN,
+            error_code="FORBIDDEN",
+        )
+
+
+class ResourceNotFoundError(AppError):
+    """Raised when a requested database entity does not exist."""
+
+    def __init__(self, message: str = "Requested resource was not found.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_404_NOT_FOUND,
+            error_code="NOT_FOUND",
+        )
+
+
+class ConflictError(AppError):
+    """Raised on uniqueness conflicts such as duplicate email registration."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_409_CONFLICT,
+            error_code="CONFLICT",
+        )
+
+
 def _error_payload(
     error_code: str,
     message: str,

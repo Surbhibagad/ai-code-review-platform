@@ -10,6 +10,13 @@ python-multipart==0.0.20
 ruff==0.17.6
 radon==6.0.1
 
+# Phase 3: Database & Authentication
+sqlalchemy==2.0.40
+alembic==1.15.2
+psycopg[binary]==3.2.6
+bcrypt==4.3.0
+PyJWT==2.10.1
+
 # Testing & Coverage
 pytest==8.3.5
 pytest-cov==6.1.1

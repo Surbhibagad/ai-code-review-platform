@@ -1,0 +1,2 @@
+# Backend Python Dependencies
+# Dependencies will be added incrementally per phase starting in Phase 1.

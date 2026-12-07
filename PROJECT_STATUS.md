@@ -2,7 +2,7 @@
 
 **Project:** AI-Assisted Code Review and Debugging Platform  
 **Last Updated:** 2026-12-07  
-**Current Phase:** Phase 4 Completed (Awaiting User Approval for Model Download / Phase 5)
+**Current Phase:** Phase 5 Completed (Awaiting User Approval for Phase 6)
 
 ---
 
@@ -14,17 +14,16 @@
 | **Phase 1** | FastAPI Backend | Completed | FastAPI app factory, typed settings, logging, centralized error handling, `/health`, `/api/v1/code/submit`, `/api/v1/code/upload` |
 | **Phase 2** | Static Analysis | Completed | Python `ast` analyzer, Radon + AST Big-O heuristics, Ruff stdin analyzer, Semgrep adapter + offline rules, `POST /api/v1/code/analyze` |
 | **Phase 3** | Database | Completed | Normalized 7-table SQLAlchemy schema (`JSON`/`JSONB`), Alembic initial migration (`0001_initial_schema`), `bcrypt` + JWT auth, review CRUD & ownership enforcement, real SQL dashboard metrics |
-| **Phase 4** | AI Integration | Completed | Hardware/Ollama audit, `AIProvider` abstraction, `OllamaAIProvider` (timeouts, retries, response limits), static-context prompts, strict JSON validation, graceful non-AI fallback, `GET /api/v1/ai/status`, mocked Ollama Pytest suite |
-| **Phase 5** | Debugging & Test Generation | Pending | Next up after user approval (stack trace explainer, Pytest generation, Docker sandbox validation) |
-| **Phase 6** | Frontend | Pending | React + TypeScript + Vite + Monaco Editor |
+| **Phase 4** | AI Integration | Completed | Hardware/Ollama audit, `AIProvider` abstraction, `OllamaAIProvider` (timeouts, retries, response limits), static-context prompts, strict JSON validation, graceful non-AI fallback, `GET /api/v1/ai/status` |
+| **Phase 5** | Debugging & Test Generation | Completed | Traceback parser & debugging assistant (`POST /api/v1/debug/explain`), AST + AI unit test generator (`POST /api/v1/tests/generate`), AST structure + hardened Docker sandbox validator (`POST /api/v1/tests/validate`), 63 Pytest tests passing (91% coverage) |
+| **Phase 6** | Frontend | Pending | Next up after user approval (React + TypeScript + Vite + Monaco Editor) |
 | **Phase 7** | Production Readiness | Pending | Docker Compose, GitHub Actions CI, logging, security review |
 | **Phase 8** | Final Review & Interview Prep | Pending | End-to-end audit, diagrams, resume summary, mock Q&A |
 
 ---
 
-## Phase 4 Environment & Verification Summary
+## Phase 5 Verification Summary
 
-- **Ollama Check:** `ollama` CLI not installed on host and `http://localhost:11434/api/tags` timed out (graceful non-AI fallback verified).
-- **Hardware Check:** 15.70 GB total RAM (~3.05 GB available at check time due to running apps), 252.11 GB free on `C:\`.
-- **Recommended Lightweight Model (Not Downloaded Yet):** `qwen2.5-coder:1.5b` (~1.0 GB disk, ~2.0–2.5 GB RAM during inference), with `qwen2.5-coder:3b` (~1.9 GB disk, ~3.5–4.5 GB RAM) as an optional upgrade when ~5 GB RAM is free.
-- **Linter & Tests:** Verified with `ruff check app tests alembic` and `pytest --cov=app --cov-report=term-missing` using `httpx.MockTransport` (no live Ollama dependency in CI).
+- **Linter:** `ruff check app tests alembic` -> **All checks passed!**
+- **Tests:** `python -m pytest --cov=app --cov-report=term-missing` -> **63 passed** in 44.38s, **91% statement coverage** across `backend/app/` (`2419` statements).
+- **Implemented Endpoints:** `POST /api/v1/debug/explain`, `POST /api/v1/tests/generate`, `POST /api/v1/tests/validate` (no unsafe host execution; falls back cleanly to static syntax & AST structure validation when `SANDBOX_ENABLED=false` or Docker image is unavailable).

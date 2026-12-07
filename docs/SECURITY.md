@@ -12,7 +12,7 @@
 
 | Threat | Planned Mitigation | Target Phase |
 | :--- | :--- | :--- |
-| **Remote Code Execution (RCE)** | Never use `eval()`, `exec()`, or unsandboxed `subprocess` on submitted code. Run generated tests only in an ephemeral Docker container with `--network=none`, `--read-only` rootfs (except bounded `/tmp`), CPU/RAM caps, non-root user, dropped capabilities, and strict timeout. | Phase 5 |
+| **Remote Code Execution (RCE)** | Never use `eval()`, `exec()`, or unsandboxed `subprocess` on submitted code. Implemented `DockerSandboxRunner` using `--network=none`, `--read-only` rootfs + bounded `/tmp` tmpfs, `--cpus`/`--memory`/`--pids-limit=64`, `--user 65534:65534`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, read-only workspace mount, and timeout container kill (`docker rm -f`). | Phase 5 (Implemented) |
 | **Oversized Payloads / DoS** | Enforce `MAX_CODE_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` at request validation and middleware layers; enforce Ollama response size & timeout caps. | Phase 1 & 4 |
 | **Path Traversal on File Upload** | Never trust client filenames on disk. Validate allowed extensions (`.py` initially), inspect content as UTF-8 text in memory or store under generated UUID names. | Phase 1 |
 | **Prompt Injection / Hallucinated Output** | Separate system instructions from untrusted code blocks in prompts; validate all AI responses against strict Pydantic JSON schemas; label AI findings separately from deterministic findings; never auto-apply AI code edits. | Phase 4 |

@@ -13,8 +13,12 @@ from app.models.user import User
 from app.services.ai_review_service import AIReviewService
 from app.services.analysis_service import AnalysisService
 from app.services.auth_service import AuthService
+from app.services.debugging_service import DebuggingService
 from app.services.review_service import ReviewService
+from app.services.sandbox_runner import DockerSandboxRunner
 from app.services.submission_service import SubmissionService
+from app.services.test_generator_service import TestGeneratorService
+from app.services.test_validation_service import TestValidationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -66,6 +70,37 @@ def get_review_service(
         analysis_service=analysis_service,
         ai_review_service=ai_review_service,
     )
+
+
+def get_debugging_service(
+    settings: Settings = Depends(get_settings),
+    provider: AIProvider = Depends(get_ai_provider),
+) -> DebuggingService:
+    """Provide a DebuggingService bound to active settings and AIProvider."""
+    return DebuggingService(settings=settings, provider=provider)
+
+
+def get_test_generator_service(
+    settings: Settings = Depends(get_settings),
+    provider: AIProvider = Depends(get_ai_provider),
+) -> TestGeneratorService:
+    """Provide a TestGeneratorService bound to active settings and AIProvider."""
+    return TestGeneratorService(settings=settings, provider=provider)
+
+
+def get_sandbox_runner(
+    settings: Settings = Depends(get_settings),
+) -> DockerSandboxRunner:
+    """Provide the DockerSandboxRunner configured from active settings."""
+    return DockerSandboxRunner(settings=settings)
+
+
+def get_test_validation_service(
+    settings: Settings = Depends(get_settings),
+    sandbox_runner: DockerSandboxRunner = Depends(get_sandbox_runner),
+) -> TestValidationService:
+    """Provide a TestValidationService wired with the Docker sandbox runner."""
+    return TestValidationService(settings=settings, sandbox_runner=sandbox_runner)
 
 
 def get_current_user(

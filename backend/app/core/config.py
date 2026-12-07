@@ -51,7 +51,13 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = Field(default=60.0, ge=1.0, le=300.0)
     ollama_max_retries: int = Field(default=2, ge=0, le=5)
     ollama_max_response_bytes: int = Field(default=65_536, ge=1024, le=524_288)
+
+    # Isolated Docker test validation sandbox (Phase 5)
     sandbox_enabled: bool = False
+    sandbox_image: str = "python:3.13-slim"
+    sandbox_timeout_seconds: int = Field(default=10, ge=2, le=60)
+    sandbox_memory_limit: str = "256m"
+    sandbox_cpu_limit: str = "0.5"
 
     @field_validator("log_level")
     @classmethod

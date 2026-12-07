@@ -52,3 +52,24 @@ cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform\backend
 Once running, open:
 - Health Check: `http://127.0.0.1:8000/health`
 - Interactive OpenAPI Docs: `http://127.0.0.1:8000/docs`
+
+
+---
+
+## 5. Run the React Frontend (Phase 6)
+
+```powershell
+cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform\frontend
+npm install
+npm run dev
+```
+
+Frontend dev server runs on `http://localhost:5173` and proxies `/api` and `/health` to `http://127.0.0.1:8000`.
+
+Run frontend checks:
+
+```powershell
+npm run typecheck
+npm run test
+npm run build
+```

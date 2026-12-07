@@ -108,3 +108,19 @@ This document tracks the core Computer Science & Software Engineering concepts, 
 2. **Reliability:** *Why do you refuse to fall back to `subprocess.run(["pytest", ...])` on the host when Docker is disabled or unavailable?*
 3. **AI Safety:** *What happens if the local LLM generates Pytest code with a `SyntaxError` or infinite `while True:` loop?*
 4. **Debugging Engine:** *How does your debugging service pinpoint the originating line from a Python traceback and gracefully degrade without Ollama?*
+
+
+---
+
+## Phase 6: React + TypeScript Architecture, State & API Integration
+
+### Concepts Covered
+1. **Strict Type Contracts (`src/types/api.ts`) & Typed HTTP Wrapper (`apiClient.ts`):** Mirroring FastAPI Pydantic schemas in TypeScript catches payload mismatches at compile time (`tsc --noEmit`) and centralizes error parsing into `ApiClientError`.
+2. **Component Composition & Separation of Concerns:** Pages orchestrate route/API state while presentational components (`FindingsList`, `ComplexityPanel`, `AIFeedbackPanel`, `CodeEditorField`) render deterministic vs. probabilistic results distinctly.
+3. **Graceful UI States (Loading, Empty, Error, Fallback):** Every async API page renders explicit loading, retryable error, and zero-state views without faking dummy dashboard metrics.
+4. **Testability with Monaco + Vitest:** `CodeEditorField` wraps `@monaco-editor/react` with an accessible `<textarea>` fallback in jsdom test mode so React Testing Library can verify real user interactions cleanly.
+
+### Sample Interview Questions (Phase 6)
+1. **Frontend Architecture:** *How do you keep your React components maintainable and avoid duplicating `fetch()` error-handling boilerplate across 6 pages?*
+2. **UX & AI Safety:** *How does your UI visually distinguish deterministic static findings, heuristic Big-O complexity estimates, and unverified AI suggestions?*
+3. **Testing:** *Why use a `fetch` mock / test-mode editor wrapper in Vitest, and what bugs do `tsc --noEmit` + `vite build` catch that unit tests might miss?*

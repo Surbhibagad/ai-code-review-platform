@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.ai import AIReviewFeedback
 from app.schemas.analysis import (
     AnalysisFinding,
     ComplexitySummary,
@@ -100,7 +101,7 @@ class ReviewDetailResponse(BaseModel):
     ai_used: bool
     ai_model: str | None = None
     ai_summary: str | None = None
-    ai_feedback: dict[str, Any] | None = None
+    ai_feedback: AIReviewFeedback | None = None
     ai_notice: str | None = None
     total_findings: int
     severity_counts: dict[str, int]

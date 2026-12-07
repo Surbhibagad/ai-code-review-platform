@@ -7,12 +7,14 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.ai.ollama_provider import OllamaAIProvider
 from app.core.config import Settings
 from app.core.exceptions import ForbiddenError, ResourceNotFoundError
 from app.models.project import Project
 from app.models.review import CodeReview, ReviewFinding
 from app.models.submission import CodeSubmission
 from app.models.user import User
+from app.schemas.ai import AIReviewFeedback
 from app.schemas.analysis import (
     AnalysisFinding,
     CodeAnalyzeRequest,
@@ -31,20 +33,26 @@ from app.schemas.review import (
     ReviewHistoryResponse,
     ReviewSummaryItem,
 )
+from app.services.ai_review_service import AIReviewService
 from app.services.analysis_service import AnalysisService
 from app.utils.validators import compute_sha256, count_lines
 
 
 class ReviewService:
-    """Coordinates static analysis, review persistence, history queries, and metrics."""
+    """Coordinates static analysis, optional AI review, persistence, history, and metrics."""
 
     def __init__(
         self,
         settings: Settings,
         analysis_service: AnalysisService | None = None,
+        ai_review_service: AIReviewService | None = None,
     ) -> None:
         self._settings = settings
         self._analysis_service = analysis_service or AnalysisService(settings=settings)
+        self._ai_review_service = ai_review_service or AIReviewService(
+            settings=settings,
+            provider=OllamaAIProvider(settings=settings),
+        )
 
     def create_and_persist_review(
         self,
@@ -63,12 +71,29 @@ class ReviewService:
             )
         )
 
+        ai_used = False
+        ai_model: str | None = None
+        ai_summary: str | None = None
+        ai_feedback_dict: dict | None = None
         ai_notice: str | None = None
-        if payload.use_ai and not self._settings.ai_enabled:
-            ai_notice = (
-                "AI review was requested, but AI_ENABLED is false or Ollama is not configured yet. "
-                "Deterministic static and complexity analysis completed."
+
+        if payload.use_ai:
+            ai_outcome = self._ai_review_service.review_with_fallback(
+                source_code=payload.source_code,
+                language=payload.language.value,
+                filename=analysis.filename,
+                syntax_valid=analysis.syntax_valid,
+                static_findings=analysis.findings,
+                complexity=analysis.complexity,
             )
+            ai_used = ai_outcome.ai_used
+            ai_model = ai_outcome.ai_model
+            ai_notice = ai_outcome.notice
+            if ai_outcome.feedback is not None:
+                ai_summary = ai_outcome.feedback.summary
+                ai_feedback_dict = ai_outcome.feedback.model_dump(mode="json")
+        else:
+            ai_notice = "AI review skipped by request (use_ai=false). Deterministic static analysis completed."
 
         encoded_size = len(payload.source_code.encode("utf-8"))
 
@@ -92,8 +117,8 @@ class ReviewService:
                 submission_id=submission.id,
                 status="completed" if analysis.syntax_valid else "syntax_error",
                 syntax_valid=analysis.syntax_valid,
-                ai_used=False,
-                ai_model=None,
+                ai_used=ai_used,
+                ai_model=ai_model,
                 total_findings=analysis.total_findings,
                 critical_count=analysis.severity_counts.get(SeverityLevel.CRITICAL.value, 0),
                 high_count=analysis.severity_counts.get(SeverityLevel.HIGH.value, 0),
@@ -102,8 +127,8 @@ class ReviewService:
                 info_count=analysis.severity_counts.get(SeverityLevel.INFO.value, 0),
                 complexity_summary=analysis.complexity.model_dump(mode="json"),
                 tool_statuses=[t.model_dump(mode="json") for t in analysis.tools],
-                ai_feedback=None,
-                ai_summary=None,
+                ai_feedback=ai_feedback_dict,
+                ai_summary=ai_summary,
             )
             db.add(review)
             db.flush()
@@ -430,7 +455,11 @@ class ReviewService:
             ai_used=review.ai_used,
             ai_model=review.ai_model,
             ai_summary=review.ai_summary,
-            ai_feedback=review.ai_feedback,
+            ai_feedback=(
+                AIReviewFeedback.model_validate(review.ai_feedback)
+                if review.ai_feedback is not None
+                else None
+            ),
             ai_notice=ai_notice,
             total_findings=review.total_findings,
             severity_counts={

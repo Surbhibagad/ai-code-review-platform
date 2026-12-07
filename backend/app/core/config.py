@@ -43,10 +43,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
 
-    # Optional AI & Sandbox configuration flags (used in later phases)
-    ai_enabled: bool = False
+    # Optional AI & Sandbox configuration flags
+    ai_enabled: bool = True
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen2.5-coder:3b"
+    ollama_model: str = "qwen2.5-coder:1.5b"
+    ollama_connect_timeout_seconds: float = Field(default=3.0, ge=0.5, le=30.0)
+    ollama_timeout_seconds: float = Field(default=60.0, ge=1.0, le=300.0)
+    ollama_max_retries: int = Field(default=2, ge=0, le=5)
+    ollama_max_response_bytes: int = Field(default=65_536, ge=1024, le=524_288)
     sandbox_enabled: bool = False
 
     @field_validator("log_level")

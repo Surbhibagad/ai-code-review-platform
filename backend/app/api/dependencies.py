@@ -4,10 +4,13 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.ai.base import AIProvider
+from app.ai.ollama_provider import OllamaAIProvider
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
 from app.database.session import get_db
 from app.models.user import User
+from app.services.ai_review_service import AIReviewService
 from app.services.analysis_service import AnalysisService
 from app.services.auth_service import AuthService
 from app.services.review_service import ReviewService
@@ -37,12 +40,32 @@ def get_auth_service(
     return AuthService(settings=settings)
 
 
+def get_ai_provider(
+    settings: Settings = Depends(get_settings),
+) -> AIProvider:
+    """Provide the configured AIProvider implementation (Ollama locally)."""
+    return OllamaAIProvider(settings=settings)
+
+
+def get_ai_review_service(
+    settings: Settings = Depends(get_settings),
+    provider: AIProvider = Depends(get_ai_provider),
+) -> AIReviewService:
+    """Provide an AIReviewService wired with the active AIProvider."""
+    return AIReviewService(settings=settings, provider=provider)
+
+
 def get_review_service(
     settings: Settings = Depends(get_settings),
     analysis_service: AnalysisService = Depends(get_analysis_service),
+    ai_review_service: AIReviewService = Depends(get_ai_review_service),
 ) -> ReviewService:
-    """Provide a ReviewService instance bound to active settings and analyzers."""
-    return ReviewService(settings=settings, analysis_service=analysis_service)
+    """Provide a ReviewService instance bound to active settings, analyzers, and AI."""
+    return ReviewService(
+        settings=settings,
+        analysis_service=analysis_service,
+        ai_review_service=ai_review_service,
+    )
 
 
 def get_current_user(

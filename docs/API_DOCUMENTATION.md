@@ -1,6 +1,6 @@
 # API Documentation
 
-> **Current Stage:** Phase 3 Implemented (Auth, Submissions, Static Analysis, Persisted Reviews, History Pagination, Dashboard Metrics). Debugging & Test Generation endpoints are planned for Phase 5; AI integration is planned for Phase 4.
+> **Current Stage:** Phase 4 Implemented (Auth, Submissions, Static Analysis, Persisted Reviews, History Pagination, Dashboard Metrics, Local Ollama AI Review & Status with Graceful Fallback). Debugging & Test Generation endpoints are planned for Phase 5.
 
 ---
 
@@ -14,6 +14,9 @@
 - `POST /api/v1/auth/login` — Verifies credentials and returns a Bearer JWT (`200`).
 - `GET /api/v1/auth/me` — Returns the resolved user profile (`200`).
   - *Note:* When `AUTH_REQUIRED=false` (default local mode), requests without a Bearer token resolve to a local workspace user (`local@workspace.dev`). Sending a Bearer token always scopes records to that authenticated user.
+
+### AI Provider (`/api/v1/ai`)
+- `GET /api/v1/ai/status` — Checks whether `AI_ENABLED` is true, whether Ollama is reachable at `OLLAMA_BASE_URL`, which local models are available, and whether `OLLAMA_MODEL` is installed.
 
 ### Code Submission & Review (`/api/v1/code`)
 - `POST /api/v1/code/submit` — Validates & persists JSON code submission (`persisted: true`).

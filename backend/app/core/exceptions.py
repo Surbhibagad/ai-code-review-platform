@@ -113,6 +113,28 @@ class ConflictError(AppError):
         )
 
 
+class AIServiceUnavailableError(AppError):
+    """Raised when the configured local AI provider is unreachable or disabled."""
+
+    def __init__(self, message: str = "Local AI service is unavailable.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            error_code="AI_SERVICE_UNAVAILABLE",
+        )
+
+
+class AIResponseValidationError(AppError):
+    """Raised when LLM output exceeds limits or fails strict JSON schema validation."""
+
+    def __init__(self, message: str = "AI output failed structured validation.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            error_code="AI_RESPONSE_INVALID",
+        )
+
+
 def _error_payload(
     error_code: str,
     message: str,

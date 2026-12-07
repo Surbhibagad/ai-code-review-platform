@@ -57,3 +57,17 @@ def test_cors_allows_configured_frontend_origin(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_rate_limiter_returns_429_when_limit_exceeded(test_settings: Settings) -> None:
+    limited = test_settings.model_copy(
+        update={"rate_limit_enabled": True, "rate_limit_requests_per_minute": 2}
+    )
+    app = create_app(settings=limited)
+    with TestClient(app, raise_server_exceptions=False) as tc:
+        assert tc.get("/openapi.json").status_code == 200
+        assert tc.get("/openapi.json").status_code == 200
+        blocked = tc.get("/openapi.json")
+        assert blocked.status_code == 429
+        assert blocked.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
+        assert "retry-after" in {k.lower() for k in blocked.headers}

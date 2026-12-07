@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     max_code_size_bytes: int = Field(default=102_400, ge=1024, le=5_242_880)
     max_upload_size_bytes: int = Field(default=262_144, ge=1024, le=10_485_760)
 
+    # Rate limiting (sliding window per client IP)
+    rate_limit_enabled: bool = True
+    rate_limit_requests_per_minute: int = Field(default=120, ge=1, le=10_000)
+
     # CORS origins (comma-separated string in .env)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

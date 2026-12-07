@@ -28,6 +28,7 @@ def test_settings() -> Settings:
         ai_enabled=False,
         sandbox_enabled=False,
         auth_required=False,
+        rate_limit_enabled=False,
         jwt_secret_key="pytest-only-secret-key-minimum-32-bytes",
     )
 

@@ -124,3 +124,19 @@ This document tracks the core Computer Science & Software Engineering concepts, 
 1. **Frontend Architecture:** *How do you keep your React components maintainable and avoid duplicating `fetch()` error-handling boilerplate across 6 pages?*
 2. **UX & AI Safety:** *How does your UI visually distinguish deterministic static findings, heuristic Big-O complexity estimates, and unverified AI suggestions?*
 3. **Testing:** *Why use a `fetch` mock / test-mode editor wrapper in Vitest, and what bugs do `tsc --noEmit` + `vite build` catch that unit tests might miss?*
+
+
+---
+
+## Phase 7: Containerization, Rate Limiting, Health Checks & CI/CD
+
+### Concepts Covered
+1. **Multi-Stage Docker Builds & Least Privilege:** `frontend/Dockerfile` builds static assets in `node:22-alpine` and copies only `dist/` into `nginx`, keeping build tools out of the runtime image. `backend/Dockerfile` runs as non-root `appuser` and includes a container `HEALTHCHECK`.
+2. **Service Orchestration & Health Dependencies:** `docker-compose.yml` uses `depends_on: condition: service_healthy` (`pg_isready` on PostgreSQL, `/health` on backend) so migrations and API traffic start only after dependencies are ready.
+3. **Sliding-Window Rate Limiting:** `SlidingWindowRateLimiter` tracks per-IP monotonic timestamps in a bounded deque (`O(1)` amortized eviction), returning HTTP `429` with `Retry-After`.
+4. **Continuous Integration (`.github/workflows/ci.yml`):** Automates Ruff linting, Pytest coverage, TypeScript checking, Vitest tests, Vite build, and `docker compose config --quiet` on every push/PR.
+
+### Sample Interview Questions (Phase 7)
+1. **DevOps / Docker:** *Why use a multi-stage Dockerfile for the React frontend, and why run the FastAPI container as a non-root user?*
+2. **Distributed Systems / Reliability:** *What is the difference between `depends_on` alone vs. `depends_on` with `condition: service_healthy` in Docker Compose?*
+3. **Algorithms / Rate Limiting:** *Compare Token Bucket vs. Sliding Window Log rate limiting. What are the memory trade-offs of storing timestamps in an in-memory deque, and how would you scale it across multiple API instances (e.g., Redis)?*

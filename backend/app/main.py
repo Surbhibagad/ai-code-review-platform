@@ -12,6 +12,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, get_logger
+from app.core.rate_limiter import SlidingWindowRateLimiter
 
 # Allow small multipart/JSON envelope overhead above raw upload limit.
 _HEADER_OVERHEAD_BYTES = 8192
@@ -44,12 +45,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     max_request_bytes = active_settings.max_upload_size_bytes + _HEADER_OVERHEAD_BYTES
+    rate_limiter = (
+        SlidingWindowRateLimiter(
+            max_requests=active_settings.rate_limit_requests_per_minute,
+            window_seconds=60.0,
+        )
+        if active_settings.rate_limit_enabled
+        else None
+    )
 
     @app.middleware("http")
     async def request_guard_and_logging(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        if rate_limiter is not None and request.url.path != "/health":
+            client_ip = request.client.host if request.client else "unknown"
+            allowed, retry_after = rate_limiter.allow_request(client_ip)
+            if not allowed:
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    headers={"Retry-After": str(retry_after)},
+                    content=_error_payload(
+                        "RATE_LIMIT_EXCEEDED",
+                        "Too many requests. Please wait before retrying.",
+                        [{"retry_after_seconds": retry_after}],
+                    ),
+                )
+
         content_length = request.headers.get("content-length")
         if content_length is not None:
             try:

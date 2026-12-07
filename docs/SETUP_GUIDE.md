@@ -73,3 +73,27 @@ npm run typecheck
 npm run test
 npm run build
 ```
+
+
+---
+
+## 6. Run Full Stack with Docker Compose (Phase 7)
+
+Ensure Docker Desktop is running, then from the repository root:
+
+```powershell
+cd C:\Users\SURBHI\.gemini\antigravity\scratch\ai-code-review-platform
+Copy-Item .env.example .env -ErrorAction SilentlyContinue
+docker compose up --build -d
+```
+
+Services:
+- **Frontend (Nginx):** `http://localhost:5173`
+- **Backend (FastAPI + OpenAPI):** `http://127.0.0.1:8000/docs`
+- **PostgreSQL 16:** `localhost:5432`
+
+Run the local verification script (Ruff, Pytest, TypeScript, Vitest, Vite build, Docker Compose config):
+
+```powershell
+.\scripts\verify_local.ps1
+```

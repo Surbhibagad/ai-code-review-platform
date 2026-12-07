@@ -17,7 +17,8 @@
 | **Path Traversal on File Upload** | Never trust client filenames on disk. Validate allowed extensions (`.py` initially), inspect content as UTF-8 text in memory or store under generated UUID names. | Phase 1 |
 | **Prompt Injection / Hallucinated Output** | Separate system instructions from untrusted code blocks in prompts; validate all AI responses against strict Pydantic JSON schemas; label AI findings separately from deterministic findings; never auto-apply AI code edits. | Phase 4 |
 | **Secret Leakage** | Store credentials only in `.env` (gitignored); redact sensitive env/config values from logs and error responses; return generic internal error messages in production mode. | Phase 0 & 1 |
-| **SQL Injection** | Use SQLAlchemy parameterized ORM queries exclusively; never interpolate user input into raw SQL strings. | Phase 3 |
+| **SQL Injection** | Use SQLAlchemy parameterized ORM queries exclusively; never interpolate user input into raw SQL strings. | Phase 3 (Implemented) |
+| **API Abuse / Burst Traffic** | Configurable sliding-window rate limiter (`SlidingWindowRateLimiter`) returning HTTP `429` + `Retry-After` header. | Phase 7 (Implemented) |
 
 ---
 

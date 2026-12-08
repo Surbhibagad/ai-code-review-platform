@@ -1,62 +1,79 @@
 # Architecture Overview
 
-> **Status:** Planned & Initialized (Phase 0). Directory boundaries are established; modules will be implemented across Phases 1–7.
+> **Status:** Implemented & Verified across Phases 1–7.
 
-## 1. Layered Modular Architecture
+## 1. Layered Modular Monolith
 
-The platform separates responsibilities into distinct layers so each module can be tested, replaced, or scaled independently without tangling HTTP transport, business logic, static analysis, AI inference, and persistence.
+The backend separates responsibilities into distinct packages so HTTP transport, validation schemas, business orchestration, static analysis, AI inference, container sandboxing, and SQL persistence remain decoupled and independently testable.
 
 ```mermaid
 flowchart TD
-    UI["React + TypeScript + Vite Frontend"] -->|HTTP / JSON| API["FastAPI API Routers (api/)"]
+    UI["React + TypeScript + Vite + Monaco Frontend"] -->|HTTP / JSON| GW["FastAPI Middleware (Rate Limit, Content-Length Guard, CORS)"]
+    GW --> API["API v1 Routers (api/v1/)"]
     API --> SVC["Application Services (services/)"]
 
-    SVC --> STATIC["Static Analysis Engine (analyzers/)"]
-    SVC --> AI["AI Provider Abstraction (ai/)"]
-    SVC --> DEBUG["Debugging Service (services/)"]
-    SVC --> TESTGEN["Test Generator & Validator (services/)"]
+    SVC --> REG["Analyzer Registry (analyzers/registry.py)"]
+    REG --> AST["PythonASTAnalyzer"]
+    REG --> COMP["PythonComplexityAnalyzer (Radon + AST)"]
+    REG --> RUFF["RuffAnalyzer (stdin JSON)"]
+    REG --> SEM["SemgrepAnalyzer (optional host CLI)"]
 
-    STATIC --> AST["Python AST + Complexity Heuristics"]
-    STATIC --> RUFF["Ruff Linter"]
-    STATIC --> SEMGREP["Semgrep Security Rules"]
+    SVC --> AI["AIProvider Interface (ai/base.py)"]
+    AI --> OLLAMA["OllamaAIProvider (ai/ollama_provider.py)"]
 
-    AI --> OLLAMA["Local Ollama Server (Optional)"]
-    TESTGEN --> SANDBOX["Docker Isolated Sandbox (Optional)"]
-
-    SVC --> DB["PostgreSQL via SQLAlchemy + Alembic"]
+    SVC --> SBX["DockerSandboxRunner (services/sandbox_runner.py)"]
+    SVC --> ORM["SQLAlchemy 2.0 Models + Alembic"]
+    ORM --> PG["PostgreSQL 16 (JSONB / UUID)"]
 ```
 
 ---
 
-## 2. Responsibility of Each Layer
+## 2. End-to-End Code Review Sequence Flow
 
-| Layer | Directory | Responsibility | What Must NOT Live Here |
-| :--- | :--- | :--- | :--- |
-| **API Layer** | `backend/app/api/` | HTTP routing, status codes, dependency injection, calling services | Business logic, SQL queries, subprocess calls |
-| **Schemas** | `backend/app/schemas/` | Pydantic request/response contracts & validation rules | Database ORM sessions or side effects |
-| **Services** | `backend/app/services/` | Orchestrating analyzers, AI providers, and DB transactions | Raw HTTP `Request`/`Response` formatting |
-| **Analyzers** | `backend/app/analyzers/` | Language-specific static analysis & complexity heuristics behind interfaces | FastAPI imports or direct DB writes |
-| **AI Engine** | `backend/app/ai/` | Abstract `AIProvider` interface, prompt templates, JSON validation, Ollama client | Hardcoded coupling to route handlers |
-| **Models & DB** | `backend/app/models/`, `database/` | Normalized PostgreSQL tables, indexes, sessions, Alembic migrations | Analysis algorithms |
-| **Core & Utils** | `backend/app/core/`, `utils/` | Env configuration, structured logging, centralized exception handlers | Feature-specific business rules |
+```mermaid
+sequenceDiagram
+    actor Dev as Developer
+    participant UI as React Frontend
+    participant API as FastAPI /api/v1/code/review
+    participant AN as AnalysisService (AST+Ruff+Radon)
+    participant AI as OllamaAIProvider (Optional)
+    participant DB as PostgreSQL
+
+    Dev->>UI: Submit Python code
+    UI->>API: POST /api/v1/code/review
+    API->>AN: analyze_code()
+    AN-->>API: Deterministic findings + heuristic complexity
+    alt AI_ENABLED=true and syntax_valid=true
+        API->>AI: generate_json(code + static findings context)
+        alt Ollama reachable & valid JSON
+            AI-->>API: Validated AIReviewFeedback
+        else Ollama offline / timeout / invalid JSON
+            AI-->>API: Fallback notice (ai_used=false)
+        end
+    end
+    API->>DB: Atomic commit (Submission + Review + Findings)
+    DB-->>API: Persisted ReviewDetailResponse
+    API-->>UI: 201 Created (deterministic + AI sections clearly separated)
+```
 
 ---
 
-## 3. Key Architectural Decisions & Trade-offs
+## 3. Layer Responsibilities
 
-### Decision 1: Modular Monolith Instead of Microservices
-- **Choice:** Organize the backend as a layered modular monolith inside FastAPI.
-- **Why:** Runs comfortably on a single 16 GB RAM laptop with minimal operational overhead, keeps transactions ACID-compliant in one database, and still enforces clean internal boundaries (`analyzers/`, `ai/`, `services/`).
-- **Trade-off:** All modules share one Python process memory space—except untrusted test execution, which is isolated into an ephemeral Docker container.
+| Layer | Directory | Responsibility |
+| :--- | :--- | :--- |
+| **Core & Security** | `backend/app/core/` | Typed `.env` settings, logging, centralized error envelope, `bcrypt` + JWT, sliding-window rate limiter |
+| **API Layer** | `backend/app/api/v1/` | Thin FastAPI routers (`health`, `auth`, `ai`, `code`, `debug`, `tests_api`, `reviews`, `dashboard`) |
+| **Schemas** | `backend/app/schemas/` | Pydantic v2 request/response contracts & strict AI output validation |
+| **Services** | `backend/app/services/` | Orchestration (`SubmissionService`, `AnalysisService`, `ReviewService`, `AIReviewService`, `DebuggingService`, `TestGeneratorService`, `TestValidationService`, `DockerSandboxRunner`, `AuthService`) |
+| **Analyzers** | `backend/app/analyzers/` | `BaseCodeAnalyzer` strategy implementations (`PythonASTAnalyzer`, `PythonComplexityAnalyzer`, `RuffAnalyzer`, `SemgrepAnalyzer`) |
+| **AI Engine** | `backend/app/ai/` | `AIProvider` interface, prompt templates with `<UNTRUSTED_SOURCE_CODE>` isolation, JSON extraction, `OllamaAIProvider` |
+| **Database** | `backend/app/database/`, `models/`, `alembic/` | 7 normalized entities, indexes, cascade deletes, Alembic migrations |
 
-### Decision 2: Strategy / Interface Pattern for Language Analyzers & AI Providers
-- **Choice:** Define abstract base interfaces for `BaseCodeAnalyzer` (enabling Python first, then Java/C++ later) and `AIProvider` (enabling Ollama locally without tying business logic to Ollama's HTTP payload).
-- **Why:** Satisfies the **Open/Closed Principle** and **Dependency Inversion Principle** (SOLID), and makes unit testing effortless via mocked providers.
+---
 
-### Decision 3: Deterministic Static Analysis + Optional Local AI
-- **Choice:** Run AST, Ruff, Semgrep, and complexity checks deterministically first; pass those findings as structured context to Ollama when enabled.
-- **Why:** LLMs can hallucinate line numbers or miss syntax errors, whereas static tools are fast and deterministic. Keeping AI optional ensures the platform remains functional when Ollama is stopped or not installed.
+## 4. Key Architectural Trade-offs
 
-### Decision 4: Isolated Docker Sandbox for Test Validation
-- **Choice:** Never execute user-submitted code or AI-generated tests inside the FastAPI process (`exec`/`eval`/`subprocess` on host). Use a locked-down Docker container (`--network=none`, memory/CPU limits, non-root user, timeout) when Docker is available, and fall back to syntax/AST validation only when Docker is unavailable.
-- **Why:** Prevents Remote Code Execution (RCE) against the host machine.
+1. **Modular Monolith over Microservices:** Keeps latency low, ACID persistence simple, and RAM footprint small on a 16 GB laptop, while still isolating untrusted test execution inside ephemeral Docker containers.
+2. **Deterministic Tools + Optional Local AI:** Static tools provide exact line numbers and syntax/rule guarantees; Ollama adds higher-level reasoning only when available and never blocks core workflows.
+3. **Read-Optimized Severity Counters on `code_reviews`:** Pre-aggregating `critical_count`..`info_count` alongside normalized `review_findings` rows makes dashboard metrics and severity-filtered history queries fast.
